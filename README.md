@@ -83,18 +83,33 @@ Academic project using fictional data only. Out of scope: loans, fund transfers,
 
 ---
 
-## 3. Deliverables
+## 3. Deliverables & Repository Structure
+
+> **Official SQL Execution File:** [LedgerLine_Complete_Database.sql](LedgerLine_Complete_Database.sql) is the **only official SQL execution file** for this project. It integrates the schema, fictional sample dataset, all executable use cases, reporting views, access control, and validation test suite into one ordered script (Sections 0–12). The three legacy pre-merge SQL scripts are preserved only as a compressed reference archive in `archive/` and are not separate execution steps.
 
 | File | Description |
 | :--- | :--- |
-| [00_README.md](00_README.md) | Project context, business rules, relationships table, data dictionary, run instructions and state notes |
-| [01_LedgerLine_Schema_and_Data.sql](01_LedgerLine_Schema_and_Data.sql) | `CREATE DATABASE`, tables, constraints and fictional sample data |
-| [02_LedgerLine_SQL_Tasks.sql](02_LedgerLine_SQL_Tasks.sql) | Executable SQL tasks (UC3–UC60), report views and access control |
-| [03_LedgerLine_Validation_Tests.sql](03_LedgerLine_Validation_Tests.sql) | Valid, invalid, boundary and consistency integrity tests |
-| [04_Theory_and_Normalization.md](04_Theory_and_Normalization.md) | Architecture, relational theory and 1NF–BCNF normalization proofs |
+| [LedgerLine_Complete_Database.sql](LedgerLine_Complete_Database.sql) | **Single official executable SQL script (Sections 0–12):** database creation, schema, sample data (`6/30/40/52/149`), DDL/DML/DQL/joins/subqueries/set operations (UC3–UC60), views, `GRANT`/`REVOKE`, and validation/consistency tests |
+| [README.md](README.md) | Project context, business rules, relationships table, data dictionary, single-file execution instructions, and state notes |
+| [Integration_Verification_Report.md](Integration_Verification_Report.md) | Technical integration report covering file merge mapping, 60-UC coverage, dependency order, error handling, and MySQL 8.4.13 verification results |
+| [04_Theory_and_Normalization.md](04_Theory_and_Normalization.md) | Architecture, relational theory, and 1NF–BCNF normalization proofs |
 | [ER_Figure1_Overview.png](ER_Figure1_Overview.png) | Figure 1: Crow's-foot entity-relationship overview |
-| [ER_Figure2_Relational_View.png](ER_Figure2_Relational_View.png) | Figure 2: Relational schema diagram with PK, FK and UK tags |
+| [ER_Figure2_Relational_View.png](ER_Figure2_Relational_View.png) | Figure 2: Relational schema diagram with PK, FK, and UK tags |
 | [03_ER_Diagram.png](03_ER_Diagram.png) | Figure 3: Chen-style conceptual ER diagram |
+| `archive/original_three_scripts_backup.tar.gz` | Compressed read-only backup of the three legacy pre-integration `.sql` scripts (reference only; not required to install or run LedgerLine) |
+
+```text
+LedgerLine/
+├── LedgerLine_Complete_Database.sql       <-- Single official executable SQL file
+├── README.md
+├── Integration_Verification_Report.md
+├── 04_Theory_and_Normalization.md
+├── ER_Figure1_Overview.png
+├── ER_Figure2_Relational_View.png
+├── 03_ER_Diagram.png
+└── archive/
+    └── original_three_scripts_backup.tar.gz
+```
 
 ---
 
@@ -179,31 +194,35 @@ Academic project using fictional data only. Out of scope: loans, fund transfers,
 
 ## 5. How to Run & Run-Order Notes
 
-> **Note:** Recent-activity queries (UC25, UC34, UC50) use `CURDATE()`, so their dates change with the day you run them. Run all scripts on the same day when capturing screenshots for the report.
+> **Official Single-File Execution:** Use **only** [LedgerLine_Complete_Database.sql](LedgerLine_Complete_Database.sql) to deploy, demonstrate, and validate the database. A **clean installation** (top-to-bottom execution from Section 1) is required.
+>
+> **Database-Reset Warning:** Section 1 executes `DROP DATABASE IF EXISTS LedgerLine; CREATE DATABASE LedgerLine;`. Running this script permanently deletes any existing `LedgerLine` database and all data inside it. Back up any existing data before executing.
+>
+> **Date-Window Note:** Recent-activity queries (`UC25`, `UC34`, `UC50`) use `CURDATE()`, so their timestamps reflect the day you execute the script. Run the complete script in one session when capturing screenshots for the report.
 
-### Running via MySQL CLI
+### Running via MySQL Workbench (Recommended)
+1. **Open MySQL Workbench.**
+2. **Connect to a compatible MySQL server** (**MySQL 8.0.31 or later** is required for native `INTERSECT` and `EXCEPT` in UC12, UC45, and UC46; verified on MySQL 8.4.13). Connect with an administrative (`root` / DBA) account capable of running `CREATE DATABASE`, `CREATE USER`, and `GRANT`.
+3. **Open `LedgerLine_Complete_Database.sql`** (`File -> Open SQL Script...`).
+4. **Review the database-reset warning** in Section 0 and Section 1 before running so you do not overwrite an existing `LedgerLine` database unintentionally.
+5. **Execute the script in its documented order** (click the Lightning Bolt icon to run top-to-bottom from Section 1 through Section 12). Expected negative tests (`UC17`, `UC18`, `UC21`, `UC52`, `I1`–`I9`, `B2`, `B4b`, `B5b`, `B6b`) are handled safely via a controlled `sp_expect_error` stored-procedure block (`CONTINUE HANDLER` + `GET DIAGNOSTICS`), so the script runs cleanly without stopping on expected errors or requiring error-suppression modes. Do not execute Sections 4–12 standalone without resetting via Sections 1–3.
+6. **Check the final database and validation results:** verify Section 3 initial row counts (`6 / 30 / 40 / 52 / 149`), Section 12 expected error outcomes (`EXPECTED CONSTRAINT FAILURE (PASS)`), zero integrity mismatches (`0 / 0 / 0`), and final counts (`6 / 30 / 40 / 52 / 150` across the 5 base tables plus 3 reporting views). Optionally test runtime `ERROR 1142` privilege denials using the manual client-session commands documented at the end of Section 11 (`ll_teller`, `ll_manager`, `ll_auditor`).
+
+### Running via MySQL CLI (Alternative)
 
 ```bash
-mysql -u root -p < 01_LedgerLine_Schema_and_Data.sql
-mysql -u root -p --force LedgerLine < 02_LedgerLine_SQL_Tasks.sql
-mysql -u root -p --force LedgerLine < 03_LedgerLine_Validation_Tests.sql
+mysql -u root -p < LedgerLine_Complete_Database.sql
 ```
 
-*(Use `--force` on Scripts `02` and `03` because they include deliberate constraint/FK failure tests marked `-- ERROR EXPECTED nnnn`.)*
+*(Note: `--force` is **not** required and should be omitted so any unexpected SQL error halts execution immediately rather than being masked, while all expected negative tests report cleanly through `sp_expect_error`.)*
 
-### Running via MySQL Workbench
-1. Ensure you are connected to a **MySQL 8.0.31+** instance (required for `INTERSECT` and `EXCEPT` in UC12, UC45 and UC46).
-2. Open and execute `01_LedgerLine_Schema_and_Data.sql` (Lightning Bolt icon). It begins with `DROP DATABASE IF EXISTS LedgerLine; CREATE DATABASE LedgerLine; USE LedgerLine;` so it builds a clean database from scratch.
-3. Open `02_LedgerLine_SQL_Tasks.sql` and execute statements in order (or turn off "Stop on Errors" if running the whole script, because deliberate negative tests raise expected MySQL errors `3730`, `1452`, `1451` and `1369`).
-4. Open `03_LedgerLine_Validation_Tests.sql` and execute in strict SQL mode (`STRICT_TRANS_TABLES`) to run valid, invalid, boundary and consistency checks.
-
-### Run-Order and State Dependencies
-- **Run `01`, then `02`, then `03` on a fresh database.** Script `02` is **not idempotent**: UC14–UC16 add and drop a column and constraints, while UC19, UC20 and UC52 modify data. Always re-run Script `01` before re-running Script `02`.
-- **UC3 and UC4** run before **UC19** (account `LL10000001` still holds `295825.00` and `Account_Activity` has `149` rows).
-- **UC19 and UC20** run before **UC22 onward** (`34` Active accounts, `150` activity rows, `17` recent Posted rows, and `Jodhpur` city present).
-- **UC44–UC46** run before **UC52** (UC52 updates `customer_id = 1`'s city to `Noida`, and the report does not revert it).
-- Views (`vw_account_summary`, `vw_branch_summary`, `vw_recent_activity`) are created in **UC48–UC51**, so the **`ll_manager` `GRANT` statements (UC47 continued)** are placed immediately after the views exist.
-- **Script `03`** deletes or reverts every valid/boundary test row it inserts or updates so the post-`02` sample data remains intact.
+### Internal Execution Order & State Dependencies
+- **Clean-installation requirement & non-idempotency:** Sections 4–12 modify schema and data (`UC14–UC16` add and drop a column and check constraints; `UC19`, `UC20`, and `UC52` update rows; `UC47` recreates three users). Running Sections 4–12 standalone without Sections 1–3 violates state prerequisites. Always execute from Section 1 on a clean instance.
+- **Section 3 (Baseline before DML/DDL):** `UC3`, `UC4`, `UC9`, and `UC11` execute in Section 3 right after initial `6/30/40/52/149` data insertion, while account `LL10000001` still holds `295825.00`, `Account_Activity` has `149` rows, `remarks` is `VARCHAR(150)`, and `Customers` holds `11` cities (`Jodhpur` not yet added).
+- **Section 5 (DML) before Sections 6–9:** `UC19` (₹15,000 deposit on `LL10000001` -> `310825.00`, `150` activity rows) and `UC20` (Customer `5` updated to `Jodhpur`; `LL10000020` closed -> `34` Active accounts) execute before `UC22` onward.
+- **Section 9 (Set Ops) before UC52:** `UC12`, `UC44`, `UC45`, and `UC46` execute before `UC52` modifies `customer_id = 1`'s city to `Noida`.
+- **Section 10 (Views) before Section 11 (`ll_manager` Grants):** `vw_account_summary`, `vw_branch_summary`, and `vw_recent_activity` are created/updated in Section 10 before `ll_manager` is granted `SELECT` on those three views in Section 11 (`UC47`). `vw_active_customers` is created and dropped within `UC52`.
+- **Section 12 (Validation & Cleanup):** Executes under `STRICT_TRANS_TABLES`, deletes or reverts every temporary valid/boundary row (`V1`–`V4`, `B1`, `B3`, `B4a`, `B5a`, `B6a`), drops the temporary `sp_expect_error` helper procedure, and runs the three final consistency checks (`0 / 0 / 0`).
 
 ---
 
